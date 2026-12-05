@@ -1,231 +1,227 @@
 <!DOCTYPE html>
 <html lang="bn">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>EarnBD Admin Panel</title>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<style>
-body{font-family:Arial,sans-serif;background:#f1f5f9;margin:0;padding:20px}
-.container{max-width:650px;margin:auto}
-.card{background:white;padding:20px;border-radius:12px;margin:15px 0}
-h1{color:#087b52}
-input,textarea{width:100%;box-sizing:border-box;padding:12px;margin:8px 0;border:1px solid #ccc;border-radius:7px}
-textarea{height:120px}
-button{padding:11px 16px;border:0;border-radius:7px;background:#087b52;color:white;margin:5px;cursor:pointer}
-.danger{background:#dc2626}
-.secondary{background:#475569}
-.post{border:1px solid #ddd;padding:12px;border-radius:8px;margin:12px 0}
-small{color:#64748b}
-.hidden{display:none}
-</style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>EarnBD Admin Panel</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f1f5f9;
+      padding: 20px;
+      margin: 0;
+    }
+    .container {
+      max-width: 600px;
+      margin: 20px auto;
+      background: white;
+      padding: 20px;
+      border-radius: 12px;
+    }
+    h2 { color: #166534; }
+    input, textarea, button {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 12px;
+      margin: 8px 0;
+      border-radius: 6px;
+      border: 1px solid #ccc;
+      font-size: 16px;
+    }
+    button {
+      background: #15803d;
+      color: white;
+      border: 0;
+      cursor: pointer;
+    }
+    .delete { background: #dc2626; }
+    .post {
+      border: 1px solid #ddd;
+      padding: 12px;
+      margin-top: 12px;
+      border-radius: 8px;
+    }
+    .hidden { display: none; }
+    #status { color: #b91c1c; }
+  </style>
 </head>
 <body>
-<div class="container">
-<h1>EarnBD Admin Panel</h1>
+  <div class="container">
+    <h2>EarnBD Admin Panel</h2>
+    <p id="status"></p>
 
-<div class="card" id="loginPanel">
-<h2>Admin Login</h2>
-<input id="email" type="email" placeholder="তোমার ইমেইল">
-<input id="password" type="password" placeholder="পাসওয়ার্ড">
-<button id="loginBtn">Login</button>
-<p id="loginMessage"></p>
-</div>
+    <section id="login">
+      <h3>Admin Login</h3>
+      <input id="email" type="email" placeholder="Admin Email">
+      <input id="password" type="password" placeholder="Password">
+      <button id="loginBtn">Login</button>
+    </section>
 
-<div class="hidden" id="appPanel">
-<div class="card">
-<h2>নতুন পোস্ট লিখুন</h2>
-<input id="title" placeholder="পোস্টের শিরোনাম">
-<textarea id="content" placeholder="পোস্টের বিস্তারিত লিখুন"></textarea>
-<label><input id="published" type="checkbox" style="width:auto"> এখনই প্রকাশ করুন</label>
-<br>
-<button id="saveBtn">পোস্ট সংরক্ষণ করুন</button>
-<button id="cancelBtn" class="secondary hidden">বাতিল</button>
-<p id="message"></p>
-</div>
+    <section id="dashboard" class="hidden">
+      <h3>নতুন পোস্ট লিখুন</h3>
+      <input id="title" placeholder="পোস্টের শিরোনাম">
+      <textarea id="content" rows="7" placeholder="পোস্টের বিস্তারিত লিখুন"></textarea>
+      <button id="publishBtn">পোস্ট প্রকাশ করুন</button>
+      <button id="logoutBtn" style="background:#475569">Logout</button>
 
-<div class="card">
-<h2>সব পোস্ট</h2>
-<button id="refreshBtn" class="secondary">Refresh</button>
-<div id="posts">লোড হচ্ছে...</div>
-</div>
+      <h3>সব পোস্ট</h3>
+      <div id="posts"></div>
+    </section>
+  </div>
 
-<button id="logoutBtn" class="danger">Logout</button>
-</div>
-</div>
+  <script>
+    const SUPABASE_URL = "https://griwohlurqfxilucbshv.supabase.co";
+    const SUPABASE_KEY = "sb_publishable_dm10lOsP8nwsnnGCLKo25Q_5tZ0njlY";
 
-<script>
-const SUPABASE_URL = "https://griwohlurqfxilucbshv.supabase.co";
-const SUPABASE_KEY = "sb_publishable_dm10lOsP8nwsnnGCLKo25Q_5tZ0njlY";
+    const db = window.supabase.createClient(
+      SUPABASE_URL,
+      SUPABASE_KEY
+    );
 
-const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    const $ = id => document.getElementById(id);
 
-const $ = id => document.getElementById(id);
-let editingId = null;
-let postsCache = [];
+    function showStatus(message) {
+      $("status").textContent = message;
+    }
 
-function showLogin(){
-  $("loginPanel").classList.remove("hidden");
-  $("appPanel").classList.add("hidden");
-}
+    function showDashboard(session) {
+      $("login").classList.toggle("hidden", !!session);
+      $("dashboard").classList.toggle("hidden", !session);
 
-function showApp(){
-  $("loginPanel").classList.add("hidden");
-  $("appPanel").classList.remove("hidden");
-  loadPosts();
-}
+      if (session) loadPosts();
+    }
 
-function resetForm(){
-  editingId = null;
-  $("title").value = "";
-  $("content").value = "";
-  $("published").checked = false;
-  $("saveBtn").textContent = "পোস্ট সংরক্ষণ করুন";
-  $("cancelBtn").classList.add("hidden");
-}
+    async function loadPosts() {
+      const { data, error } = await db
+        .from("posts")
+        .select("*")
+        .order("created_at", { ascending: false });
 
-$("loginBtn").onclick = async () => {
-  const email = $("email").value.trim();
-  const password = $("password").value;
-  $("loginMessage").textContent = "লগইন হচ্ছে...";
+      if (error) {
+        showStatus(error.message);
+        return;
+      }
 
-  const {error} = await db.auth.signInWithPassword({email,password});
+      const area = $("posts");
+      area.replaceChildren();
 
-  if(error){
-    $("loginMessage").textContent = error.message;
-  }else{
-    $("loginMessage").textContent = "লগইন সফল!";
-  }
-};
+      data.forEach(post => {
+        const item = document.createElement("div");
+        item.className = "post";
 
-$("logoutBtn").onclick = async () => {
-  await db.auth.signOut();
-  showLogin();
-};
+        const heading = document.createElement("h3");
+        heading.textContent = post.title;
 
-$("saveBtn").onclick = async () => {
-  const title = $("title").value.trim();
-  const content = $("content").value.trim();
-  const published = $("published").checked;
+        const paragraph = document.createElement("p");
+        paragraph.textContent = post.content;
 
-  if(!title || !content){
-    $("message").textContent = "শিরোনাম ও বিস্তারিত লিখুন।";
-    return;
-  }
+        const state = document.createElement("p");
+        state.textContent = post.published ? "প্রকাশিত" : "প্রকাশিত নয়";
 
-  $("saveBtn").disabled = true;
-  $("message").textContent = "সংরক্ষণ হচ্ছে...";
+        const toggle = document.createElement("button");
+        toggle.textContent = post.published ? "Unpublish" : "Publish";
+        toggle.onclick = () => changePublish(post.id, !post.published);
 
-  let result;
+        const remove = document.createElement("button");
+        remove.textContent = "Delete";
+        remove.className = "delete";
+        remove.onclick = () => deletePost(post.id);
 
-  if(editingId !== null){
-    result = await db.from("posts")
-      .update({title,content,published})
-      .eq("id",editingId);
-  }else{
-    result = await db.from("posts")
-      .insert([{title,content,published}]);
-  }
+        item.append(heading, paragraph, state, toggle, remove);
+        area.appendChild(item);
+      });
+    }
 
-  $("saveBtn").disabled = false;
+    async function login() {
+      showStatus("লগইন হচ্ছে...");
 
-  if(result.error){
-    $("message").textContent = result.error.message;
-    return;
-  }
+      const { error } = await db.auth.signInWithPassword({
+        email: $("email").value.trim(),
+        password: $("password").value
+      });
 
-  $("message").textContent = "সফলভাবে সংরক্ষণ হয়েছে!";
-  resetForm();
-  loadPosts();
-};
+      if (error) {
+        showStatus("Login হয়নি: " + error.message);
+      } else {
+        showStatus("Login সফল হয়েছে");
+      }
+    }
 
-$("cancelBtn").onclick = resetForm;
-$("refreshBtn").onclick = loadPosts;
+    async function addPost() {
+      const title = $("title").value.trim();
+      const content = $("content").value.trim();
 
-async function loadPosts(){
-  $("posts").textContent = "লোড হচ্ছে...";
+      if (!title || !content) {
+        showStatus("শিরোনাম ও লেখা পূরণ করুন");
+        return;
+      }
 
-  const {data,error} = await db.from("posts")
-    .select("*")
-    .order("created_at",{ascending:false});
+      const { error } = await db.from("posts").insert({
+        title,
+        content,
+        published: true
+      });
 
-  if(error){
-    $("posts").textContent = error.message;
-    return;
-  }
+      if (error) {
+        showStatus(error.message);
+        return;
+      }
 
-  postsCache = data || [];
+      $("title").value = "";
+      $("content").value = "";
+      showStatus("পোস্ট প্রকাশ হয়েছে");
+      loadPosts();
+    }
 
-  if(!postsCache.length){
-    $("posts").textContent = "এখনো কোনো পোস্ট নেই।";
-    return;
-  }
+    async function changePublish(id, published) {
+      const { error } = await db
+        .from("posts")
+        .update({ published })
+        .eq("id", id);
 
-  $("posts").innerHTML = "";
+      if (error) {
+        showStatus(error.message);
+        return;
+      }
 
-  postsCache.forEach(post => {
-    const div = document.createElement("div");
-    div.className = "post";
+      showStatus("পোস্টের অবস্থা পরিবর্তন হয়েছে");
+      loadPosts();
+    }
 
-    const heading = document.createElement("h3");
-    heading.textContent = post.title;
+    async function deletePost(id) {
+      if (!confirm("পোস্টটি মুছে ফেলতে চান?")) return;
 
-    const description = document.createElement("p");
-    description.textContent = post.content;
+      const { error } = await db
+        .from("posts")
+        .delete()
+        .eq("id", id);
 
-    const status = document.createElement("small");
-    status.textContent = post.published ? "প্রকাশিত" : "খসড়া";
+      if (error) {
+        showStatus(error.message);
+        return;
+      }
 
-    const edit = document.createElement("button");
-    edit.textContent = "Edit";
-    edit.onclick = () => editPost(post.id);
+      showStatus("পোস্ট মুছে ফেলা হয়েছে");
+      loadPosts();
+    }
 
-    const del = document.createElement("button");
-    del.textContent = "Delete";
-    del.className = "danger";
-    del.onclick = () => deletePost(post.id);
+    async function logout() {
+      await db.auth.signOut();
+      showStatus("Logout হয়েছে");
+    }
 
-    div.append(heading,description,status,document.createElement("br"),edit,del);
-    $("posts").appendChild(div);
-  });
-}
+    $("loginBtn").addEventListener("click", login);
+    $("publishBtn").addEventListener("click", addPost);
+    $("logoutBtn").addEventListener("click", logout);
 
-function editPost(id){
-  const post = postsCache.find(p => String(p.id) === String(id));
-  if(!post) return;
+    db.auth.onAuthStateChange((_event, session) => {
+      showDashboard(session);
+    });
 
-  editingId = post.id;
-  $("title").value = post.title;
-  $("content").value = post.content;
-  $("published").checked = post.published;
-  $("saveBtn").textContent = "পরিবর্তন সংরক্ষণ করুন";
-  $("cancelBtn").classList.remove("hidden");
-  window.scrollTo(0,0);
-}
-
-async function deletePost(id){
-  if(!confirm("এই পোস্টটি ডিলিট করতে চান?")) return;
-
-  const {error} = await db.from("posts").delete().eq("id",id);
-
-  if(error){
-    alert(error.message);
-    return;
-  }
-
-  alert("পোস্ট ডিলিট হয়েছে।");
-  loadPosts();
-}
-
-db.auth.onAuthStateChange((_event,session) => {
-  if(session) showApp();
-  else showLogin();
-});
-
-db.auth.getSession().then(({data}) => {
-  if(data.session) showApp();
-  else showLogin();
-});
-</script>
+    db.auth.getSession().then(({ data }) => {
+      showDashboard(data.session);
+    });
+  </script>
 </body>
 </html>
