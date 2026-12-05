@@ -1,59 +1,74 @@
 <!DOCTYPE html>
-<html lang="bn">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>EarnBD Admin Panel</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EarnBD Admin</title>
 <style>
-*{box-sizing:border-box}
-body{margin:0;background:#f1f5f9;font-family:Arial,sans-serif;color:#172033}
-header{background:#123c2b;color:white;padding:22px;text-align:center}
-main{max-width:650px;margin:25px auto;padding:15px}
-.card{background:white;padding:22px;border-radius:12px;margin-bottom:18px;box-shadow:0 2px 12px #00000010}
-h2{margin-top:0;color:#17633e}
-input,textarea{width:100%;padding:12px;margin:8px 0 14px;border:1px solid #ccd5ce;border-radius:7px;font-size:16px}
-button{background:#17633e;color:white;border:0;padding:12px 18px;border-radius:7px;font-size:16px}
-.note{color:#a33;font-size:14px;line-height:1.6}
+body{font-family:Arial;background:#f1f5f9;margin:0;padding:20px}
+.card{max-width:600px;margin:20px auto;background:white;padding:20px;border-radius:12px}
+input,textarea{width:100%;padding:12px;margin:10px 0;box-sizing:border-box;border:1px solid #bbb;border-radius:6px}
+button{background:#17633e;color:white;border:0;padding:12px 20px;border-radius:6px}
+#message{color:green;font-weight:bold}
 </style>
 </head>
 <body>
-<header>
+<div class="card">
 <h1>EarnBD Admin Panel</h1>
-<p>ওয়েবসাইট পরিচালনা</p>
-</header>
-<main>
-<div class="card">
-<h2>স্বাগতম!</h2>
-<p>এটি EarnBD-এর প্রাথমিক অ্যাডমিন ড্যাশবোর্ড।</p>
-<p>এখান থেকে পরবর্তী সময়ে ওয়েবসাইটের কনটেন্ট পরিচালনার ব্যবস্থা যোগ করা হবে।</p>
-</div>
+<h2>New Post Draft</h2>
 
-<div class="card">
-<h2>নতুন পোস্টের খসড়া</h2>
-<label>পোস্টের শিরোনাম</label>
-<input id="postTitle" placeholder="শিরোনাম লিখুন">
-<label>পোস্টের বিবরণ</label>
-<textarea id="postBody" rows="5" placeholder="বিস্তারিত লিখুন"></textarea>
-<button onclick="saveDraft()">খসড়া সংরক্ষণ</button>
+<label>Post Title</label>
+<input id="postTitle" type="text" placeholder="Enter post title">
+
+<label>Post Description</label>
+<textarea id="postBody" rows="6" placeholder="Write post description"></textarea>
+
+<button type="button" id="saveButton">Save Draft</button>
 <p id="message"></p>
 </div>
 
 <div class="card">
-<h2>নিরাপত্তা</h2>
-<p class="note">এটি শুধু প্রাথমিক ডেমো। খসড়া এই ব্রাউজারেই সংরক্ষিত হবে। এটি নিরাপদ লগইন বা অনলাইন ডেটাবেস নয়। বাস্তব অ্যাডমিন লগইন ও পোস্ট প্রকাশের জন্য সার্ভার ও ডেটাবেস যুক্ত করতে হবে।</p>
+<h2>Saved Draft</h2>
+<div id="savedDraft">No draft saved yet.</div>
 </div>
-</main>
+
 <script>
-function saveDraft(){
-const title=document.getElementById('postTitle').value.trim();
-const body=document.getElementById('postBody').value.trim();
-if(!title||!body){
-document.getElementById('message').textContent='শিরোনাম ও বিবরণ দুটোই লিখুন।';
+const titleInput = document.getElementById("postTitle");
+const bodyInput = document.getElementById("postBody");
+const message = document.getElementById("message");
+const savedDraft = document.getElementById("savedDraft");
+
+function showDraft(){
+try{
+const draft = localStorage.getItem("earnbd_draft");
+if(draft){
+const data = JSON.parse(draft);
+savedDraft.textContent = data.title + " — " + data.body;
+}
+}catch(error){
+savedDraft.textContent = "Could not load draft.";
+}
+}
+
+document.getElementById("saveButton").addEventListener("click", function(){
+const title = titleInput.value.trim();
+const body = bodyInput.value.trim();
+
+if(!title || !body){
+message.textContent = "Please enter both title and description.";
 return;
 }
-localStorage.setItem('earnbd_draft',JSON.stringify({title,body}));
-document.getElementById('message').textContent='এই ব্রাউজারে খসড়া সংরক্ষিত হয়েছে।';
+
+try{
+localStorage.setItem("earnbd_draft", JSON.stringify({title:title, body:body}));
+message.textContent = "Draft saved successfully!";
+showDraft();
+}catch(error){
+message.textContent = "Saving failed. Please try again.";
 }
+});
+
+showDraft();
 </script>
 </body>
 </html>
